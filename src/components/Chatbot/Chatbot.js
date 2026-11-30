@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import nlp from 'compromise';
+import api from '../../services/api';
 import './Chatbot.css';
 
 const GUIDES = [
@@ -81,6 +83,131 @@ const GUIDES = [
     linkLabel: 'Open Incident Ticketing System'
   },
 ];
+
+// ── NLP Model integration ──────────────────────────────────────────────────────
+
+const NLP_API_URL = 'http://localhost:5001/classify';
+
+const INTENT_ROUTES = {
+  start_build:        '/start-build',
+  continue_build:     '/continue-build',
+  edit_build:         '/edit-build-data',
+  view_build:         '/master-build',
+  view_waiver:        '/waiver-management',
+  search_records:     '/search-records',
+  view_dashboard:     '/',
+  view_rma:           '/rma',
+  view_escalation:    '/customer-escalation',
+  view_escape_tracker:'/escape-tracker',
+  view_admin:         '/admin',
+};
+
+// ── Server Information editable fields ────────────────────────────────────────
+// Only fields accepted by PUT /api/builds/:chassisSN/edit
+const SERVER_FIELDS = {
+  'project name':             { key: 'projectName',          label: 'Project Name' },
+  'project':                  { key: 'projectName',          label: 'Project Name' },
+  'jira ticket':              { key: 'jiraTicketNo',         label: 'Jira Ticket No.' },
+  'jira':                     { key: 'jiraTicketNo',         label: 'Jira Ticket No.' },
+  'po':                       { key: 'po',                   label: 'PO' },
+  'purchase order':           { key: 'po',                   label: 'PO' },
+  'bmc mac':                  { key: 'bmcMac',               label: 'BMC MAC' },
+  'mb sn':                    { key: 'mbSN',                 label: 'MB S/N' },
+  'motherboard sn':           { key: 'mbSN',                 label: 'MB S/N' },
+  'motherboard serial':       { key: 'mbSN',                 label: 'MB S/N' },
+  'ethernet mac':             { key: 'ethernetMac',          label: 'Ethernet MAC' },
+  'cpu socket':               { key: 'cpuSocket',            label: 'CPU Socket' },
+  'cpu vendor':               { key: 'cpuVendor',            label: 'CPU Vendor' },
+  'cpu program name':         { key: 'cpuProgramName',       label: 'CPU Program Name' },
+  'cpu p0 sn':                { key: 'cpuP0SN',              label: 'CPU P0 S/N' },
+  'cpu p0 socket date code':  { key: 'cpuP0SocketDateCode',  label: 'CPU P0 Socket Date Code' },
+  'cpu p1 sn':                { key: 'cpuP1SN',              label: 'CPU P1 S/N' },
+  'cpu p1 socket date code':  { key: 'cpuP1SocketDateCode',  label: 'CPU P1 Socket Date Code' },
+  'm2 pn':                    { key: 'm2PN',                 label: 'M.2 P/N' },
+  'm2 sn':                    { key: 'm2SN',                 label: 'M.2 S/N' },
+  'dimm pn':                  { key: 'dimmPN',               label: 'DIMM P/N' },
+  'dimm qty':                 { key: 'dimmQty',              label: 'DIMM Qty' },
+  'visual inspection':        { key: 'visualInspection',     label: 'Visual Inspection' },
+  'boot status':              { key: 'bootStatus',           label: 'Boot Status' },
+  'dimms detected':           { key: 'dimmsDetectedStatus',  label: 'DIMMs Detected Status' },
+  'lom working':              { key: 'lomWorkingStatus',     label: 'LOM Working Status' },
+  'bios version':             { key: 'biosVersion',          label: 'BIOS Version' },
+  'bmc version':              { key: 'bmcVersion',           label: 'BMC Version' },
+  'scm fpga':                 { key: 'scmFpgaVersion',       label: 'SCM FPGA Version' },
+  'hpm fpga':                 { key: 'hpmFpgaVersion',       label: 'HPM FPGA Version' },
+  'status':                   { key: 'status',               label: 'Build Status' },
+};
+
+// Parse edit instructions — returns { fieldKey, fieldLabel, newValue, identifier? }
+// Handles:
+//   "change PO for CONGO-ASAS to 9876T"   → full (field + identifier + value)
+//   "change PO to 9876T"                   → partial (field + value, no identifier)
+const parseEditInstruction = (text) => {
+  const lower = text.toLowerCase().trim();
+
+  // Pattern A: "change [field] for [identifier] to [value]"
+  const fullMatch = lower.match(
+    /(?:change|update|set|edit|modify)\s+(.+?)\s+for\s+([A-Za-z0-9][A-Za-z0-9_\-]{2,})\s+to\s+(.+)/i
+  );
+  if (fullMatch) {
+    const fieldPhrase = fullMatch[1].trim();
+    const identifier  = fullMatch[2].trim().toUpperCase();
+    const newValue    = fullMatch[3].trim();
+
+    const fieldEntry = Object.entries(SERVER_FIELDS).find(([phrase]) =>
+      fieldPhrase.includes(phrase) || phrase.includes(fieldPhrase)
+    );
+    if (!fieldEntry) return null;
+
+    const [, { key, label }] = fieldEntry;
+    return { fieldKey: key, fieldLabel: label, newValue, identifier };
+  }
+
+  // Pattern B: "change [field] to [value]" (no identifier — multi-turn will supply it)
+  const partialMatch = lower.match(
+    /(?:change|update|set|edit|modify)\s+(.+?)\s+to\s+(.+)/i
+  );
+  if (!partialMatch) return null;
+
+  const fieldPhrase = partialMatch[1].trim();
+  const newValue    = partialMatch[2].trim();
+
+  const fieldEntry = Object.entries(SERVER_FIELDS).find(([phrase]) =>
+    fieldPhrase.includes(phrase) || phrase.includes(fieldPhrase)
+  );
+  if (!fieldEntry) return null;
+
+  const [, { key, label }] = fieldEntry;
+  return { fieldKey: key, fieldLabel: label, newValue, identifier: null };
+};
+
+// Search whether a chassis SN or BMC name exists in the system
+const lookupBuild = async (identifier) => {
+  try {
+    // Try as chassis SN first, then as BMC name
+    const result = await api.searchBuildsForEdit({
+      chassisSNs: [identifier],
+      bmcNames: [identifier],
+    });
+    return result && result.length > 0 ? result[0] : null;
+  } catch {
+    return null;
+  }
+};
+
+const classifyWithNLP = async (message) => {
+  try {
+    const res = await fetch(NLP_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message }),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;  // model server offline — fall through to existing logic
+  }
+};
 
 const GREETING = {
   role: 'bot',
@@ -343,7 +470,7 @@ const renderText = (text) => {
   return parts.map((p, i) => i % 2 === 1 ? <strong key={i}>{p}</strong> : p);
 };
 
-const BotMessage = ({ msg, onYes, onNo }) => (
+const BotMessage = ({ msg, onYes, onNo, onConfirmYes, onConfirmNo }) => (
   <div className="cb-msg cb-msg-bot">
     <div className={`cb-bubble cb-bubble-bot ${msg.typing ? 'cb-typing' : ''}`}>
       {msg.typing
@@ -361,6 +488,26 @@ const BotMessage = ({ msg, onYes, onNo }) => (
           <button className="cb-qr-btn" onClick={onNo}>No</button>
         </div>
       )}
+      {msg.confirmCard && (
+        <div className="cb-confirm-card">
+          <div className="cb-confirm-row">
+            <span className="cb-confirm-label">Chassis SN</span>
+            <span className="cb-confirm-value">{msg.confirmCard.chassisSN}</span>
+          </div>
+          <div className="cb-confirm-row">
+            <span className="cb-confirm-label">Field</span>
+            <span className="cb-confirm-value">{msg.confirmCard.fieldLabel}</span>
+          </div>
+          <div className="cb-confirm-row">
+            <span className="cb-confirm-label">New Value</span>
+            <span className="cb-confirm-value cb-confirm-highlight">{msg.confirmCard.newValue}</span>
+          </div>
+          <div className="cb-confirm-actions">
+            <button className="cb-btn-confirm" onClick={onConfirmYes}>Yes, proceed</button>
+            <button className="cb-btn-cancel" onClick={onConfirmNo}>No, cancel</button>
+          </div>
+        </div>
+      )}
     </div>
   </div>
 );
@@ -376,7 +523,9 @@ const Chatbot = () => {
   const [messages, setMessages] = useState([GREETING]);
   const [input, setInput] = useState('');
   const [pendingSuggestion, setPendingSuggestion] = useState(null);
+  const [pendingAction, setPendingAction] = useState(null); // { intent, route } waiting for param
   const bottomRef = useRef(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (open) bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -404,6 +553,61 @@ const Chatbot = () => {
     setMessages(prev => [...prev, { role: 'bot', text: "No problem! Try rephrasing your question or pick a topic from the buttons above." }]);
   };
 
+  const handleConfirmYes = async () => {
+    if (!pendingAction || pendingAction.stage !== 'awaiting_confirmation') return;
+    const { identifier, editPayload } = pendingAction;
+    const { fieldKey, fieldLabel, newValue } = editPayload;
+    setPendingAction(null);
+
+    // Replace confirmCard with a saving indicator
+    setMessages(prev => prev.map(m =>
+      m.confirmCard ? { ...m, confirmCard: null, text: `Saving — changing **${fieldLabel}** to **${newValue}**...`, typing: true } : m
+    ));
+
+    try {
+      // PUT /api/builds/:chassisSN/edit accepts camelCase keys directly
+      // Only these fields are supported by that endpoint:
+      const EDIT_SUPPORTED_FIELDS = new Set([
+        'projectName', 'jiraTicketNo', 'po', 'bmcMac', 'mbSN', 'ethernetMac',
+        'cpuSocket', 'cpuVendor', 'cpuProgramName', 'cpuP0SN', 'cpuP0SocketDateCode',
+        'cpuP1SN', 'cpuP1SocketDateCode', 'm2PN', 'm2SN', 'dimmPN', 'dimmQty',
+        'visualInspection', 'visualInspectionNotes', 'bootStatus', 'bootNotes',
+        'dimmsDetectedStatus', 'dimmsDetectedNotes', 'lomWorkingStatus', 'lomWorkingNotes',
+        'biosVersion', 'bmcVersion', 'scmFpgaVersion', 'hpmFpgaVersion',
+        'fpyStatus', 'problemDescription', 'canContinue', 'status',
+      ]);
+
+      if (!EDIT_SUPPORTED_FIELDS.has(fieldKey)) {
+        throw new Error(`Field "${fieldLabel}" cannot be edited via chatbot.`);
+      }
+
+      await api.updateEditedBuild(identifier, { [fieldKey]: newValue });
+
+      setMessages(prev => prev.map(m =>
+        m.typing ? {
+          ...m,
+          typing: false,
+          text: `Done! **${fieldLabel}** for build **${identifier}** has been updated to **${newValue}**.`,
+        } : m
+      ));
+    } catch (err) {
+      setMessages(prev => prev.map(m =>
+        m.typing ? {
+          ...m,
+          typing: false,
+          text: `Failed to update **${fieldLabel}**: ${err.message}. Please try again or edit manually.`,
+        } : m
+      ));
+    }
+  };
+
+  const handleConfirmNo = () => {
+    setPendingAction(null);
+    setMessages(prev => prev.map(m =>
+      m.confirmCard ? { ...m, confirmCard: null, text: 'Edit cancelled. Let me know if you need anything else.' } : m
+    ));
+  };
+
   const handleSend = async () => {
     const trimmed = input.trim();
     if (!trimmed) return;
@@ -413,7 +617,158 @@ const Chatbot = () => {
     setInput('');
     setPendingSuggestion(null);
 
-    // 0. Error/issue keywords — always route to support
+    // 0a. Multi-turn pending action handler
+    if (pendingAction) {
+      const { stage, intent, route, identifier, editPayload } = pendingAction;
+
+      // ── Stage 1: waiting for chassis SN or BMC name ──────────────────────────
+      if (stage === 'awaiting_identifier') {
+        const isChassisLike = /^[A-Za-z0-9_\-]+$/.test(trimmed);
+        if (!isChassisLike) {
+          setMessages(prev => [...prev.filter(m => !m.typing), {
+            role: 'bot',
+            text: "That doesn't look like a valid Chassis SN or BMC Name. Please try again.",
+          }]);
+          return;
+        }
+        const paramKey = trimmed.toUpperCase();
+
+        // Search the database first
+        setMessages(prev => [...prev.filter(m => !m.typing), { role: 'bot', text: `Searching for build **${paramKey}**...`, typing: true }]);
+        const found = await lookupBuild(paramKey);
+
+        if (!found) {
+          setMessages(prev => [...prev.filter(m => !m.typing), {
+            role: 'bot',
+            text: `Build **${paramKey}** was not found. Please check the Chassis SN or BMC Name and try again.`,
+          }]);
+          return; // keep pendingAction so user can retry
+        }
+
+        if (intent === 'edit_build') {
+          setPendingAction({ stage: 'awaiting_field', intent, route, identifier: paramKey });
+          setMessages(prev => [...prev.filter(m => !m.typing), {
+            role: 'bot',
+            text: `Found build **${paramKey}**. What would you like to edit?\n\nExample: *"change PO to ABC123"* or *"update project name to GenX"*`,
+          }]);
+        } else {
+          setPendingAction(null);
+          setMessages(prev => [...prev.filter(m => !m.typing), {
+            role: 'bot', text: `Found build **${paramKey}**. Pulling it up now.`,
+          }]);
+          setTimeout(() => navigate(`${route}?search=${encodeURIComponent(paramKey)}`), 800);
+        }
+        return;
+      }
+
+      // ── Stage 2: waiting for what to edit ────────────────────────────────────
+      if (stage === 'awaiting_field') {
+        const parsed = parseEditInstruction(trimmed);
+        if (!parsed) {
+          setMessages(prev => [...prev.filter(m => !m.typing), {
+            role: 'bot',
+            text: `I didn't understand that. Please use the format:\n*"change [field] to [value]"*\n\nExample: *"change PO to ABC123"*`,
+          }]);
+          return;
+        }
+
+        const { fieldKey, fieldLabel, newValue } = parsed;
+        const payload = { fieldKey, fieldLabel, newValue };
+
+        // Move to stage 3 — confirmation
+        setPendingAction({ stage: 'awaiting_confirmation', intent, route, identifier, editPayload: payload });
+        setMessages(prev => [...prev.filter(m => !m.typing), {
+          role: 'bot',
+          text: `Please confirm the edit:`,
+          confirmCard: {
+            chassisSN: identifier,
+            fieldLabel,
+            newValue,
+          },
+        }]);
+        return;
+      }
+
+      // ── Stage 3: confirmation is handled by Yes/No buttons, not text input ──
+      if (stage === 'awaiting_confirmation') {
+        setMessages(prev => [...prev.filter(m => !m.typing), {
+          role: 'bot',
+          text: 'Please use the Yes or No buttons above to confirm or cancel.',
+        }]);
+        return;
+      }
+    }
+
+    // 0b. NLP model — classify navigation intent
+    const nlpResult = await classifyWithNLP(trimmed);
+    if (nlpResult && nlpResult.intent !== 'unknown') {
+      const route = INTENT_ROUTES[nlpResult.intent];
+      if (route) {
+        // No chassis SN / BMC name — start multi-turn flow
+        if (nlpResult.needsParam) {
+          setPendingAction({ stage: 'awaiting_identifier', intent: nlpResult.intent, route });
+          setMessages(prev => [...prev.filter(m => !m.typing), {
+            role: 'bot',
+            text: 'Please provide the Chassis SN or BMC Name:',
+          }]);
+          return;
+        }
+
+        const { chassisSn, bmcName, buildId } = nlpResult.params;
+        const searchVal = (chassisSn || bmcName || buildId || '').toUpperCase();
+
+        // edit_build with identifier — validate build exists first
+        if (nlpResult.intent === 'edit_build' && searchVal) {
+          setMessages(prev => [...prev.filter(m => !m.typing), {
+            role: 'bot', text: `Searching for build **${searchVal}**...`, typing: true,
+          }]);
+          const found = await lookupBuild(searchVal);
+
+          if (!found) {
+            setMessages(prev => [...prev.filter(m => !m.typing), {
+              role: 'bot',
+              text: `Build **${searchVal}** was not found. Please check the Chassis SN or BMC Name and try again.`,
+            }]);
+            return;
+          }
+
+          const parsed = parseEditInstruction(trimmed);
+
+          // Full instruction in one message → skip straight to confirmation
+          if (parsed && parsed.newValue) {
+            const usedIdentifier = parsed.identifier || searchVal;
+            setPendingAction({ stage: 'awaiting_confirmation', intent: nlpResult.intent, route, identifier: usedIdentifier, editPayload: parsed });
+            setMessages(prev => [...prev.filter(m => !m.typing), {
+              role: 'bot',
+              text: `Please confirm the edit:`,
+              confirmCard: {
+                chassisSN: usedIdentifier,
+                fieldLabel: parsed.fieldLabel,
+                newValue: parsed.newValue,
+              },
+            }]);
+            return;
+          }
+
+          // Identifier found but no field/value → ask what to edit
+          setPendingAction({ stage: 'awaiting_field', intent: nlpResult.intent, route, identifier: searchVal });
+          setMessages(prev => [...prev.filter(m => !m.typing), {
+            role: 'bot',
+            text: `Found build **${searchVal}**. What would you like to edit?\n\nExample: *"change PO to ABC123"* or *"update project name to GenX"*`,
+          }]);
+          return;
+        }
+
+        const navigateTo = searchVal ? `${route}?search=${encodeURIComponent(searchVal)}` : route;
+        setMessages(prev => [...prev.filter(m => !m.typing), {
+          role: 'bot', text: nlpResult.message,
+        }]);
+        setTimeout(() => navigate(navigateTo), 800);
+        return;
+      }
+    }
+
+    // 0b. Error/issue keywords — always route to support
     if (isErrorQuery(trimmed)) {
       setMessages(prev => [...prev.filter(m => !m.typing), {
         role: 'bot',
@@ -466,6 +821,7 @@ const Chatbot = () => {
     setOpen(true);
     setMessages([GREETING]);
     setPendingSuggestion(null);
+    setPendingAction(null);
   };
 
   return (
@@ -481,7 +837,13 @@ const Chatbot = () => {
             {messages.map((msg, i) => (
               <div key={i}>
                 {msg.role === 'bot'
-                  ? <BotMessage msg={msg} onYes={() => confirmSuggestion(pendingSuggestion)} onNo={rejectSuggestion} />
+                  ? <BotMessage
+                      msg={msg}
+                      onYes={() => confirmSuggestion(pendingSuggestion)}
+                      onNo={rejectSuggestion}
+                      onConfirmYes={handleConfirmYes}
+                      onConfirmNo={handleConfirmNo}
+                    />
                   : <UserMessage msg={msg} />}
                 {msg.showButtons && (
                   <div className="cb-quick-replies">

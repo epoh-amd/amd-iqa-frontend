@@ -270,6 +270,17 @@ const FilterSection = ({ filters, onFilterChange, onReset, isCollapsed, onToggle
               />
             </div>
 
+            {/* 11b. DIMM S/N */}
+            <div className="filter-group">
+              <label>DIMM S/N</label>
+              <input
+                type="text"
+                placeholder="Enter DIMM S/N"
+                value={filters.dimmSN}
+                onChange={(e) => onFilterChange('dimmSN', e.target.value)}
+              />
+            </div>
+
             {/* 12. CPU Socket */}
             <div className="filter-group">
               <label>CPU Socket</label>

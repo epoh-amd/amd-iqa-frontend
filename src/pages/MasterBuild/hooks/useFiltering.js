@@ -40,6 +40,7 @@ export const useFiltering = (builds) => {
     platformType: '',
     bmcName: '',
     mbSN: '',
+    dimmSN: '',
     cpuSocket: '',
     cpuVendor: '',
     buildTechnician: [], // Changed to array for multi-select
@@ -171,6 +172,14 @@ export const useFiltering = (builds) => {
       // MB S/N filter
       if (filters.mbSN && (!build.mb_sn || !build.mb_sn.toLowerCase().includes(String(filters.mbSN).toLowerCase()))) {
         return false;
+      }
+
+      // DIMM S/N filter
+      if (filters.dimmSN) {
+        const dimmStr = build.dimm_sns || (Array.isArray(build.dimmSNs) ? build.dimmSNs.join(',') : '');
+        if (!dimmStr.toLowerCase().includes(String(filters.dimmSN).toLowerCase())) {
+          return false;
+        }
       }
 
       // CPU Socket filter
