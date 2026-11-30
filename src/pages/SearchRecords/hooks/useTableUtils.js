@@ -13,7 +13,7 @@ const useTableUtils = (results, collapsedSections, setCpuModal, setDimmModal, se
   const getColumnCount = (section) => {
     switch (section) {
       case 'general': return 2;
-      case 'systemInfo': return 13;
+      case 'systemInfo': return 14;
       case 'cpuInfo': return 2;
       case 'componentInfo': return 4;
       case 'testing': return 5;
