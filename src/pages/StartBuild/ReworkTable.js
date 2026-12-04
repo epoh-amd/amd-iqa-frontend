@@ -4,7 +4,8 @@ import { faSave } from '@fortawesome/free-solid-svg-icons';
 
 const ReworkTable = ({ builds, saving, reworkData, setReworkData, onSave, savingIndex, savedIndex }) => {
     const getBuildReference = (build, buildIndex) => {
-        return build.systemInfo?.bmcName || `Build ${buildIndex + 1}`;
+        const bmcName = build.systemInfo?.bmcName;
+        return bmcName ? bmcName.replace(/:/g, '') : `Build ${buildIndex + 1}`;
     };
 
     const handleChange = (buildIndex, field, value) => {

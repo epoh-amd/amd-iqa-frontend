@@ -403,6 +403,21 @@ extractLog: async (chassisSN, bmcName) => {
   return response.data;
 },
 
+fetchRedfishSN: async (bmcName, type) => {
+  const response = await axios.post(`${BACKEND_URL}/api/redfish-sn`, { bmcName, type });
+  return response.data;
+},
+
+fetchRedfishFirmware: async (bmcName, component) => {
+  const response = await axios.post(`${BACKEND_URL}/api/redfish-firmware`, { bmcName, component });
+  return response.data;
+},
+
+fetchDimmSNs: async (ipAddress) => {
+  const response = await axios.post(`${BACKEND_URL}/api/scan-dimms`, { ipAddress });
+  return response.data;
+},
+
 
 
 

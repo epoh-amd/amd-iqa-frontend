@@ -95,10 +95,11 @@ export const useBuildsState = (systemInfoSubStep = 'chassisInfo') => {
       cpuP1SocketDateCode: '',
       // Component Information
       m2PN: '',
-      m2PNOther: false, 
-      m2PNCustom: '',      
+      m2PNOther: false,
+      m2PNCustom: '',
       m2SN: '',
       dimmPN: '',
+      e1sQty: '',
       dimmQty: '',
       dimmSNs: [],
       benicMacQty: '',
@@ -806,7 +807,7 @@ const updateBuildStateOnly = (buildIndex, section, field, value, dimmIndex = nul
 
       // For MI430x: auto-fill bmcName as "heliosr-{bmcMac}" when bmcMac changes
       if (field === 'bmcMac' && updatedBuilds[buildIndex].systemInfo.projectName === 'MI430x') {
-        const cleanMac = value.toLowerCase();
+        const cleanMac = value.replace(/[^a-fA-F0-9]/g, '').toLowerCase();
         updatedBuilds[buildIndex].systemInfo.bmcName = cleanMac ? `heliosr-${cleanMac}` : '';
       }
 

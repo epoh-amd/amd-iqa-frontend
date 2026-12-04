@@ -29,7 +29,9 @@ const QualityIndicatorTableEdit = ({
 
   // Helper function to get build reference
   const getBuildReference = (build, buildIndex) => {
-    return build.systemInfo?.bmcName || build.systemInfo?.chassisSN || `Build ${buildIndex + 1}`;
+    const bmcName = build.systemInfo?.bmcName;
+    if (bmcName) return bmcName.replace(/:/g, '');
+    return build.systemInfo?.chassisSN || `Build ${buildIndex + 1}`;
   };
 
   // Generate dynamic columns for failure modes

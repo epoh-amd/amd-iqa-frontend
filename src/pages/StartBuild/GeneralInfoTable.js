@@ -8,7 +8,8 @@ const GeneralInfoTable = ({ builds, handleInputChange, removeBuild, isBuildSelec
   const hasSelection = typeof isBuildSelected === 'function';
   
   const getBuildReference = (build, buildIndex) => {
-    return build.systemInfo?.bmcName || `Build ${buildIndex + 1}`;
+    const bmcName = build.systemInfo?.bmcName;
+    return bmcName ? bmcName.replace(/:/g, '') : `Build ${buildIndex + 1}`;
   };
 
   // Map database location codes to display names

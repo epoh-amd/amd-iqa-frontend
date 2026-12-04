@@ -28,10 +28,29 @@ const SystemInfoTable = ({
   handlePartNumberSearchChange,
   selectPartNumber
 }) => {
-  
+  const [redfishFetching, setRedfishFetching] = useState({});
+
   // Helper function to get build reference
   const getBuildReference = (build, buildIndex) => {
-    return build.systemInfo?.bmcName || `Build ${buildIndex + 1}`;
+    const bmcName = build.systemInfo?.bmcName;
+    if (bmcName) return bmcName.replace(/:/g, '');
+    return build.systemInfo?.chassisSN || `Build ${buildIndex + 1}`;
+  };
+
+  const fetchRedfishSN = async (buildIndex, type) => {
+    const rawBmcName = builds[buildIndex].systemInfo.bmcName;
+    if (!rawBmcName) return;
+    const bmcName = rawBmcName.replace(/:/g, '');
+    const key = `${buildIndex}-${type}`;
+    setRedfishFetching(prev => ({ ...prev, [key]: true }));
+    try {
+      const result = await api.fetchRedfishSN(bmcName, type);
+      handleInputChange(buildIndex, 'systemInfo', type === 'MB' ? 'mbSN' : 'amcSN', result.serialNumber);
+    } catch (err) {
+      alert(`Failed to fetch ${type} S/N: ${err.response?.data?.message || err.message}`);
+    } finally {
+      setRedfishFetching(prev => ({ ...prev, [key]: false }));
+    }
   };
 
   const renderPhotos = (photos, testType) => {
@@ -151,6 +170,15 @@ const SystemInfoTable = ({
                         <div className="read-only-value">{build.systemInfo.amcSN || '-'}</div>
                         <FontAwesomeIcon icon={faBarcode} className="scanner-icon" style={{ opacity: 0.3 }} />
                       </div>
+                      <button
+                        className="extract-btn"
+                        style={{ marginTop: 4 }}
+                        onClick={() => fetchRedfishSN(buildIndex, 'AMC')}
+                        disabled={redfishFetching[`${buildIndex}-AMC`] || !build.systemInfo.bmcName}
+                        title={build.systemInfo.bmcName ? `Fetch from ${build.systemInfo.bmcName.replace(/:/g, '')}` : 'No BMC Name'}
+                      >
+                        {redfishFetching[`${buildIndex}-AMC`] ? 'Fetching...' : 'Fetch S/N'}
+                      </button>
                     </td>
                   )}
                   <td>
@@ -158,6 +186,17 @@ const SystemInfoTable = ({
                       <div className="read-only-value">{build.systemInfo.mbSN || '-'}</div>
                       <FontAwesomeIcon icon={faBarcode} className="scanner-icon" style={{ opacity: 0.3 }} />
                     </div>
+                    {build.systemInfo.projectName === 'MI430x' && (
+                      <button
+                        className="extract-btn"
+                        style={{ marginTop: 4 }}
+                        onClick={() => fetchRedfishSN(buildIndex, 'MB')}
+                        disabled={redfishFetching[`${buildIndex}-MB`] || !build.systemInfo.bmcName}
+                        title={build.systemInfo.bmcName ? `Fetch from ${build.systemInfo.bmcName.replace(/:/g, '')}` : 'No BMC Name'}
+                      >
+                        {redfishFetching[`${buildIndex}-MB`] ? 'Fetching...' : 'Fetch S/N'}
+                      </button>
+                    )}
                   </td>
                   <td>
                     <div className="scanner-input">

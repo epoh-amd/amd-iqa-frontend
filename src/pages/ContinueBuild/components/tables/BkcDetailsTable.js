@@ -12,9 +12,10 @@ const BkcDetailsTable = ({
   handleBkcFieldChange
 }) => {
   
-  // Helper function to get build reference
   const getBuildReference = (build, buildIndex) => {
-    return build.systemInfo?.bmcName || `Build ${buildIndex + 1}`;
+    const bmcName = build.systemInfo?.bmcName;
+    if (bmcName) return bmcName.replace(/:/g, '');
+    return build.systemInfo?.chassisSN || `Build ${buildIndex + 1}`;
   };
 
   return (
@@ -26,7 +27,7 @@ const BkcDetailsTable = ({
             <th>Extract</th>
             <th>BIOS Version</th>
             <th>SCM FPGA Version (Optional)</th>
-            <th>{builds.some(b => b.systemInfo?.projectName === 'MI430x') ? 'CPLD Version' : 'HPM FPGA Version'}</th>
+            <th>{builds.some(b => b.systemInfo?.projectName === 'MI430x') ? 'HPM CPLD Version' : 'HPM FPGA Version'}</th>
             <th>BMC Version</th>
             <th>PLDM Version</th>
           </tr>

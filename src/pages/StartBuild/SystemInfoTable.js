@@ -50,6 +50,29 @@ const SystemInfoTable = ({
   const setEthMatch = (idx, patch) =>
     setEthMatchState(prev => ({ ...prev, [idx]: { ...prev[idx], ...patch } }));
 
+  // Redfish SN fetch state keyed by "buildIndex-type"
+  const [redfishFetching, setRedfishFetching] = useState({});
+
+  // DIMM scan fetch state keyed by buildIndex
+  const [dimmFetching, setDimmFetching] = useState({});
+
+  const fetchDimms = async (buildIndex) => {
+    const ip = builds[buildIndex].systemInfo.ethernetMatchIp;
+    if (!ip) return;
+    setDimmFetching(prev => ({ ...prev, [buildIndex]: true }));
+    try {
+      const result = await api.fetchDimmSNs(ip);
+      handleInputChange(buildIndex, 'systemInfo', 'dimmQty', result.dimmQty.toString());
+      result.dimmSNs.forEach((sn, i) => {
+        handleInputChange(buildIndex, 'systemInfo', 'dimmSN', sn, i);
+      });
+    } catch (err) {
+      alert(`Failed to scan DIMMs: ${err.response?.data?.message || err.message}`);
+    } finally {
+      setDimmFetching(prev => ({ ...prev, [buildIndex]: false }));
+    }
+  };
+
   const [projects, setProjects] = useState([]);
 useEffect(() => {
   const fetchProjects = async () => {
@@ -69,7 +92,24 @@ useEffect(() => {
   
   // Helper function to get build reference (BMC Name or Build #) - CONSISTENT WITH OTHER TABLES
   const getBuildReference = (build, buildIndex) => {
-    return build.systemInfo?.bmcName || `Build ${buildIndex + 1}`;
+    const bmcName = build.systemInfo?.bmcName;
+    return bmcName ? bmcName.replace(/:/g, '') : `Build ${buildIndex + 1}`;
+  };
+
+  const fetchRedfishSN = async (buildIndex, type) => {
+    const rawBmcName = builds[buildIndex].systemInfo.bmcName;
+    if (!rawBmcName) return;
+    const bmcName = rawBmcName.replace(/:/g, '');
+    const key = `${buildIndex}-${type}`;
+    setRedfishFetching(prev => ({ ...prev, [key]: true }));
+    try {
+      const result = await api.fetchRedfishSN(bmcName, type);
+      handleInputChange(buildIndex, 'systemInfo', type === 'MB' ? 'mbSN' : 'amcSN', result.serialNumber);
+    } catch (err) {
+      alert(`Failed to fetch ${type} S/N: ${err.response?.data?.message || err.message}`);
+    } finally {
+      setRedfishFetching(prev => ({ ...prev, [key]: false }));
+    }
   };
 
   // Enhanced scanner input handler with better focus management
@@ -220,6 +260,7 @@ useEffect(() => {
                 <th>{builds.some(b => b.systemInfo.projectName === 'MI430x') ? 'E1.S P/N' : 'M.2 P/N'}</th>
                 <th>{builds.some(b => b.systemInfo.projectName === 'MI430x') ? 'E1.S S/N' : 'M.2 S/N'}</th>
                 {showReview && <th>DIMM P/N</th>}
+                {builds.some(b => b.systemInfo.projectName === 'MI430x') && <th>E1.S Qty</th>}
                 <th>DIMM QTY</th>
                 {/* Dynamic DIMM S/N headers based on quantity */}
                     {builds.length > 0 && Array.from(
@@ -462,6 +503,15 @@ useEffect(() => {
                         />
                         <FontAwesomeIcon icon={faBarcode} className="scanner-icon" />
                       </div>
+                      <button
+                        className="extract-btn"
+                        style={{ marginTop: 4 }}
+                        onClick={() => fetchRedfishSN(buildIndex, 'AMC')}
+                        disabled={redfishFetching[`${buildIndex}-AMC`] || !build.systemInfo.bmcName}
+                        title={build.systemInfo.bmcName ? `Fetch from ${build.systemInfo.bmcName.replace(/:/g, '')}` : 'Enter BMC MAC first'}
+                      >
+                        {redfishFetching[`${buildIndex}-AMC`] ? 'Fetching...' : 'Fetch S/N'}
+                      </button>
                       {build.errors.amcSN && (
                         <div className="field-error">{build.errors.amcSN}</div>
                       )}
@@ -485,6 +535,17 @@ useEffect(() => {
                       />
                       <FontAwesomeIcon icon={faBarcode} className="scanner-icon" />
                     </div>
+                    {build.systemInfo.projectName === 'MI430x' && (
+                      <button
+                        className="extract-btn"
+                        style={{ marginTop: 4 }}
+                        onClick={() => fetchRedfishSN(buildIndex, 'MB')}
+                        disabled={redfishFetching[`${buildIndex}-MB`] || !build.systemInfo.bmcName}
+                        title={build.systemInfo.bmcName ? `Fetch from ${build.systemInfo.bmcName.replace(/:/g, '')}` : 'Enter BMC MAC first'}
+                      >
+                        {redfishFetching[`${buildIndex}-MB`] ? 'Fetching...' : 'Fetch S/N'}
+                      </button>
+                    )}
                     {build.errors.mbSN && (
                       <div className="field-error">{build.errors.mbSN}</div>
                     )}
@@ -662,7 +723,7 @@ useEffect(() => {
                       <td className="auto-populated">{build.systemInfo.platformType || '-'}</td>
                       <td className="auto-populated">{build.systemInfo.manufacturer || '-'}</td>
                       <td className="auto-populated">{build.systemInfo.chassisType || '-'}</td>
-                      <td className="auto-populated">{build.systemInfo.bmcName || '-'}</td>
+                      <td className="auto-populated">{build.systemInfo.bmcName ? build.systemInfo.bmcName.replace(/:/g, '') : '-'}</td>
                     </>
                   )}
                 </>
@@ -920,6 +981,19 @@ useEffect(() => {
                     </td>
                   )}
                   
+                  {build.systemInfo.projectName === 'MI430x' && (
+                    <td>
+                      <input
+                        type="number"
+                        value={build.systemInfo.e1sQty || ''}
+                        onChange={(e) => handleInputChange(buildIndex, 'systemInfo', 'e1sQty', e.target.value)}
+                        min="0"
+                        max="16"
+                        placeholder="QTY"
+                      />
+                    </td>
+                  )}
+
                   <td>
                     <input
                       type="number"
@@ -933,6 +1007,16 @@ useEffect(() => {
                     {build.errors.dimmQty && (
                       <div className="field-error">{build.errors.dimmQty}</div>
                     )}
+                    <button
+                      type="button"
+                      className="extract-btn"
+                      style={{ marginTop: 4 }}
+                      onClick={() => fetchDimms(buildIndex)}
+                      disabled={dimmFetching[buildIndex] || !build.systemInfo.ethernetMatchIp}
+                      title={build.systemInfo.ethernetMatchIp ? `Fetch DIMMs from ${build.systemInfo.ethernetMatchIp}` : 'Enter IP address first'}
+                    >
+                      {dimmFetching[buildIndex] ? 'Scanning...' : 'Fetch'}
+                    </button>
                   </td>
                   
                   {/* Dynamic DIMM S/N columns */}

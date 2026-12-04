@@ -7,7 +7,9 @@ const GeneralInfoTable = ({ builds }) => {
   
   // Helper function to get build reference
   const getBuildReference = (build, buildIndex) => {
-    return build.systemInfo?.bmcName || build.systemInfo?.chassisSN || `Build ${buildIndex + 1}`;
+    const bmcName = build.systemInfo?.bmcName;
+    if (bmcName) return bmcName.replace(/:/g, '');
+    return build.systemInfo?.chassisSN || `Build ${buildIndex + 1}`;
   };
 
   // Render read-only field with lock icon

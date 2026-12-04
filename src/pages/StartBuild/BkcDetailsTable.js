@@ -1,7 +1,8 @@
 // frontend/src/pages/StartBuild/BkcDetailsTable.js
 
-import React from 'react';
+import React, { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import api from '../../services/api';
 import {
   faCheck,
   faExclamationTriangle,
@@ -17,9 +18,27 @@ const BkcDetailsTable = ({
   extractFirmwareVersions,
   handleBkcFieldChange
 }) => {
+  const [redfishFetching, setRedfishFetching] = useState({});
+
+  const fetchFirmware = async (buildIndex, component, field) => {
+    const rawBmcName = builds[buildIndex].systemInfo.bmcName;
+    if (!rawBmcName) return;
+    const bmcName = rawBmcName.replace(/:/g, '');
+    const key = `${buildIndex}-${component}`;
+    setRedfishFetching(prev => ({ ...prev, [key]: true }));
+    try {
+      const result = await api.fetchRedfishFirmware(bmcName, component);
+      handleBkcFieldChange(buildIndex, field, result.version);
+    } catch (err) {
+      alert(`Failed to fetch ${field}: ${err.response?.data?.message || err.message}`);
+    } finally {
+      setRedfishFetching(prev => ({ ...prev, [key]: false }));
+    }
+  };
 
   const getBuildReference = (build, buildIndex) => {
-    return build.systemInfo?.bmcName || `Build ${buildIndex + 1}`;
+    const bmcName = build.systemInfo?.bmcName;
+    return bmcName ? bmcName.replace(/:/g, '') : `Build ${buildIndex + 1}`;
   };
 
   const pasteToAll = (field, value) => {
@@ -53,7 +72,7 @@ const BkcDetailsTable = ({
             <th>Extract</th>
             <th>BIOS Version</th>
             <th>SCM FPGA Version (Optional)</th>
-            <th>{builds.some(b => b.systemInfo.projectName === 'MI430x') ? 'CPLD Version' : 'HPM FPGA Version'}</th>
+            <th>{builds.some(b => b.systemInfo.projectName === 'MI430x') ? 'HPM CPLD Version' : 'HPM FPGA Version'}</th>
             <th>BMC Version</th>
             <th>PLDM Version</th>
             <th>CPU Pin Condition</th>
@@ -111,6 +130,18 @@ const BkcDetailsTable = ({
                 {build.errors.biosVersion && (
                   <div className="field-error">{build.errors.biosVersion}</div>
                 )}
+                {build.systemInfo.projectName === 'MI430x' && (
+                  <button
+                    type="button"
+                    className="extract-btn"
+                    style={{ marginTop: 4 }}
+                    onClick={() => fetchFirmware(buildIndex, 'BIOS', 'biosVersion')}
+                    disabled={redfishFetching[`${buildIndex}-BIOS`] || !build.systemInfo.bmcName}
+                    title={build.systemInfo.bmcName ? `Fetch from ${build.systemInfo.bmcName.replace(/:/g, '')}` : 'No BMC Name'}
+                  >
+                    {redfishFetching[`${buildIndex}-BIOS`] ? 'Fetching...' : 'Fetch'}
+                  </button>
+                )}
                 <PasteAllBtn field="biosVersion" value={build.bkcDetails.biosVersion} />
               </td>
               <td>
@@ -138,6 +169,16 @@ const BkcDetailsTable = ({
                     {build.errors.cpldVersion && (
                       <div className="field-error">{build.errors.cpldVersion}</div>
                     )}
+                    <button
+                      type="button"
+                      className="extract-btn"
+                      style={{ marginTop: 4 }}
+                      onClick={() => fetchFirmware(buildIndex, 'HPM_CPLD', 'cpldVersion')}
+                      disabled={redfishFetching[`${buildIndex}-HPM_CPLD`] || !build.systemInfo.bmcName}
+                      title={build.systemInfo.bmcName ? `Fetch from ${build.systemInfo.bmcName.replace(/:/g, '')}` : 'No BMC Name'}
+                    >
+                      {redfishFetching[`${buildIndex}-HPM_CPLD`] ? 'Fetching...' : 'Fetch'}
+                    </button>
                     <PasteAllBtn field="cpldVersion" value={build.bkcDetails.cpldVersion} />
                   </>
                 ) : (
@@ -167,6 +208,18 @@ const BkcDetailsTable = ({
                 {build.errors.bmcVersion && (
                   <div className="field-error">{build.errors.bmcVersion}</div>
                 )}
+                {build.systemInfo.projectName === 'MI430x' && (
+                  <button
+                    type="button"
+                    className="extract-btn"
+                    style={{ marginTop: 4 }}
+                    onClick={() => fetchFirmware(buildIndex, 'BMC', 'bmcVersion')}
+                    disabled={redfishFetching[`${buildIndex}-BMC`] || !build.systemInfo.bmcName}
+                    title={build.systemInfo.bmcName ? `Fetch from ${build.systemInfo.bmcName.replace(/:/g, '')}` : 'No BMC Name'}
+                  >
+                    {redfishFetching[`${buildIndex}-BMC`] ? 'Fetching...' : 'Fetch'}
+                  </button>
+                )}
                 <PasteAllBtn field="bmcVersion" value={build.bkcDetails.bmcVersion} />
               </td>
               <td>
@@ -179,6 +232,18 @@ const BkcDetailsTable = ({
                 />
                 {build.errors.pldmVersion && (
                   <div className="field-error">{build.errors.pldmVersion}</div>
+                )}
+                {build.systemInfo.projectName === 'MI430x' && (
+                  <button
+                    type="button"
+                    className="extract-btn"
+                    style={{ marginTop: 4 }}
+                    onClick={() => fetchFirmware(buildIndex, 'Instinct_PLDM_BUNDLE', 'pldmVersion')}
+                    disabled={redfishFetching[`${buildIndex}-Instinct_PLDM_BUNDLE`] || !build.systemInfo.bmcName}
+                    title={build.systemInfo.bmcName ? `Fetch from ${build.systemInfo.bmcName.replace(/:/g, '')}` : 'No BMC Name'}
+                  >
+                    {redfishFetching[`${buildIndex}-Instinct_PLDM_BUNDLE`] ? 'Fetching...' : 'Fetch'}
+                  </button>
                 )}
                 <PasteAllBtn field="pldmVersion" value={build.bkcDetails.pldmVersion} />
               </td>
