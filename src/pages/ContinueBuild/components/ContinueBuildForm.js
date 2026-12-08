@@ -593,6 +593,7 @@ const ContinueBuildForm = ({ buildData, onComplete, onCancel }) => {
             setShowPartNumberDropdown={() => {}}
             handlePartNumberSearchChange={() => {}}
             selectPartNumber={() => {}}
+            hideFetchButtons
           />
         </div>
       )}
@@ -604,6 +605,7 @@ const ContinueBuildForm = ({ buildData, onComplete, onCancel }) => {
             builds={builds}
             extractFirmwareVersions={() => {}}
             handleBkcFieldChange={() => {}}
+            hideFetchButtons
           />
         </div>
       )}

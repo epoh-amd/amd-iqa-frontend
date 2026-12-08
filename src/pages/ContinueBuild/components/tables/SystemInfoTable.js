@@ -47,7 +47,7 @@ const SystemInfoTable = ({
       const result = await api.fetchRedfishSN(bmcName, type);
       handleInputChange(buildIndex, 'systemInfo', type === 'MB' ? 'mbSN' : 'amcSN', result.serialNumber);
     } catch (err) {
-      alert(`Failed to fetch ${type} S/N: ${err.response?.data?.message || err.message}`);
+      alert(err.response?.data?.message || 'System is offline / not reachable');
     } finally {
       setRedfishFetching(prev => ({ ...prev, [key]: false }));
     }

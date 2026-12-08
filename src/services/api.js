@@ -413,8 +413,8 @@ fetchRedfishFirmware: async (bmcName, component) => {
   return response.data;
 },
 
-fetchDimmSNs: async (ipAddress) => {
-  const response = await axios.post(`${BACKEND_URL}/api/scan-dimms`, { ipAddress });
+fetchDimmSNs: async ({ ipAddress, bmcName }) => {
+  const response = await axios.post(`${BACKEND_URL}/api/scan-dimms`, { ipAddress, bmcName });
   return response.data;
 },
 

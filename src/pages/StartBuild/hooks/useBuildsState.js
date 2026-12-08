@@ -772,7 +772,7 @@ const updateBuildStateOnly = (buildIndex, section, field, value, dimmIndex = nul
           }
 
           // ENHANCED: Update BMC name with new platform type BUT preserve Chassis S/N
-          if (currentChassisSN) {
+          if (currentChassisSN && updatedBuilds[buildIndex].systemInfo.projectName !== 'MI430x') {
             updatedBuilds[buildIndex].systemInfo.bmcName = generateBMCName(
               platformType,
               currentChassisSN,
@@ -796,7 +796,7 @@ const updateBuildStateOnly = (buildIndex, section, field, value, dimmIndex = nul
       // Generate BMC name when chassis SN changes
       if (field === 'chassisSN' && value && shouldNavigate) {
         const platformType = updatedBuilds[buildIndex].systemInfo.platformType;
-        if (platformType) {
+        if (platformType && updatedBuilds[buildIndex].systemInfo.projectName !== 'MI430x') {
           updatedBuilds[buildIndex].systemInfo.bmcName = generateBMCName(
             platformType,
             value,

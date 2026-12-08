@@ -16,7 +16,8 @@ import {
 const BkcDetailsTable = ({
   builds,
   extractFirmwareVersions,
-  handleBkcFieldChange
+  handleBkcFieldChange,
+  hideFetchButtons = false
 }) => {
   const [redfishFetching, setRedfishFetching] = useState({});
 
@@ -30,7 +31,7 @@ const BkcDetailsTable = ({
       const result = await api.fetchRedfishFirmware(bmcName, component);
       handleBkcFieldChange(buildIndex, field, result.version);
     } catch (err) {
-      alert(`Failed to fetch ${field}: ${err.response?.data?.message || err.message}`);
+      alert(err.response?.data?.message || 'System is offline / not reachable');
     } finally {
       setRedfishFetching(prev => ({ ...prev, [key]: false }));
     }
@@ -130,7 +131,7 @@ const BkcDetailsTable = ({
                 {build.errors.biosVersion && (
                   <div className="field-error">{build.errors.biosVersion}</div>
                 )}
-                {build.systemInfo.projectName === 'MI430x' && (
+                {!hideFetchButtons && build.systemInfo.projectName === 'MI430x' && (
                   <button
                     type="button"
                     className="extract-btn"
@@ -169,16 +170,18 @@ const BkcDetailsTable = ({
                     {build.errors.cpldVersion && (
                       <div className="field-error">{build.errors.cpldVersion}</div>
                     )}
-                    <button
-                      type="button"
-                      className="extract-btn"
-                      style={{ marginTop: 4 }}
-                      onClick={() => fetchFirmware(buildIndex, 'HPM_CPLD', 'cpldVersion')}
-                      disabled={redfishFetching[`${buildIndex}-HPM_CPLD`] || !build.systemInfo.bmcName}
-                      title={build.systemInfo.bmcName ? `Fetch from ${build.systemInfo.bmcName.replace(/:/g, '')}` : 'No BMC Name'}
-                    >
-                      {redfishFetching[`${buildIndex}-HPM_CPLD`] ? 'Fetching...' : 'Fetch'}
-                    </button>
+                    {!hideFetchButtons && (
+                      <button
+                        type="button"
+                        className="extract-btn"
+                        style={{ marginTop: 4 }}
+                        onClick={() => fetchFirmware(buildIndex, 'HPM_CPLD', 'cpldVersion')}
+                        disabled={redfishFetching[`${buildIndex}-HPM_CPLD`] || !build.systemInfo.bmcName}
+                        title={build.systemInfo.bmcName ? `Fetch from ${build.systemInfo.bmcName.replace(/:/g, '')}` : 'No BMC Name'}
+                      >
+                        {redfishFetching[`${buildIndex}-HPM_CPLD`] ? 'Fetching...' : 'Fetch'}
+                      </button>
+                    )}
                     <PasteAllBtn field="cpldVersion" value={build.bkcDetails.cpldVersion} />
                   </>
                 ) : (
@@ -208,7 +211,7 @@ const BkcDetailsTable = ({
                 {build.errors.bmcVersion && (
                   <div className="field-error">{build.errors.bmcVersion}</div>
                 )}
-                {build.systemInfo.projectName === 'MI430x' && (
+                {!hideFetchButtons && build.systemInfo.projectName === 'MI430x' && (
                   <button
                     type="button"
                     className="extract-btn"
@@ -233,7 +236,7 @@ const BkcDetailsTable = ({
                 {build.errors.pldmVersion && (
                   <div className="field-error">{build.errors.pldmVersion}</div>
                 )}
-                {build.systemInfo.projectName === 'MI430x' && (
+                {!hideFetchButtons && build.systemInfo.projectName === 'MI430x' && (
                   <button
                     type="button"
                     className="extract-btn"
