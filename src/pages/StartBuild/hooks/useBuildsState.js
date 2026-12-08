@@ -807,7 +807,7 @@ const updateBuildStateOnly = (buildIndex, section, field, value, dimmIndex = nul
 
       // For MI430x: auto-fill bmcName as "heliosr-{bmcMac}" when bmcMac changes
       if (field === 'bmcMac' && updatedBuilds[buildIndex].systemInfo.projectName === 'MI430x') {
-        const cleanMac = value.replace(/[^a-fA-F0-9]/g, '').toLowerCase();
+        const cleanMac = value.replace(/[:-]/g, '').trim().toLowerCase();
         updatedBuilds[buildIndex].systemInfo.bmcName = cleanMac ? `heliosr-${cleanMac}` : '';
       }
 
@@ -815,7 +815,7 @@ const updateBuildStateOnly = (buildIndex, section, field, value, dimmIndex = nul
       if (field === 'projectName' && value === 'MI430x') {
         const existingMac = updatedBuilds[buildIndex].systemInfo.bmcMac;
         if (existingMac) {
-          const cleanMac = existingMac.replace(/[^a-fA-F0-9]/g, '').toLowerCase();
+          const cleanMac = existingMac.replace(/[:-]/g, '').trim().toLowerCase();
           updatedBuilds[buildIndex].systemInfo.bmcName = `heliosr-${cleanMac}`;
         }
       }
