@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSave, faSpinner, faCopy, faCheck, faFileImport } from '@fortawesome/free-solid-svg-icons';
 import * as XLSX from 'xlsx';
+import api from '../../../services/api';
 
 // Import modals
 import CpuDetailsModal from './modals/CpuDetailsModal';
@@ -34,7 +35,14 @@ const TableEntryView = ({
   onSaveAndContinue
 }) => {
   const [importMessage, setImportMessage] = useState('');
+  const [logFileMap, setLogFileMap] = useState({});
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    const bmcNames = (selectedBuilds || []).map(b => b.bmc_name).filter(Boolean);
+    if (!bmcNames.length) return;
+    api.checkLogFilesExist(bmcNames).then(data => setLogFileMap(data));
+  }, [selectedBuilds]);
   
   const {
     selectedRows,
@@ -422,7 +430,7 @@ const TableEntryView = ({
       case 'componentInfo': return 4;
       case 'testing': return 4;
       case 'bkcDetails': return 4;
-      case 'qualityIndicator': return 6;
+      case 'qualityIndicator': return 7;
       case 'teamLocation': return 4; // Updated from 3 to 4
       case 'buildInfo': return 4;
       case 'misc': return 6;
@@ -504,6 +512,7 @@ const TableEntryView = ({
               loadReworkHistory={loadReworkHistory}
               getStatusBadgeClass={getStatusBadgeClass}
               onRemoveBuild={handleRemoveBuild}
+              logFileMap={logFileMap}
             />
           </table>
         </div>

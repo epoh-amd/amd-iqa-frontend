@@ -117,6 +117,8 @@ export const useEditSave = (builds, setBuilds, allStepsCompleted, onComplete, re
         scmFpgaVersion: build.bkcDetails.scmFpgaVersion,
         hpmFpgaVersion: build.bkcDetails.hpmFpgaVersion,
 
+        extractLogFile: build.systemInfo.extractLogFile || null,
+
         // Quality Details (editable)
         fpyStatus: build.qualityDetails.fpyStatus,
         problemDescription: build.qualityDetails.problemDescription || null,

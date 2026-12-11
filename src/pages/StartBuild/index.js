@@ -672,6 +672,7 @@ const StartBuild = () => {
         build_engineer: build.generalInfo.buildEngineer,
         isCustomConfig: build.generalInfo.isCustomConfig === 'Yes',
         assetId: build.systemInfo.assetId || null,
+        extractLogFile: build.systemInfo.extractLogFile || null,
         systemInfo: build.systemInfo,
         qualityDetails: {
           ...build.qualityDetails,

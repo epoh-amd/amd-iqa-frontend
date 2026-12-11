@@ -19,7 +19,8 @@ const TableBody = ({
   loadFailureDetails,
   loadReworkHistory,
   getStatusBadgeClass,
-  onRemoveBuild
+  onRemoveBuild,
+  logFileMap = {}
 }) => {
   return (
     <tbody>
@@ -42,6 +43,7 @@ const TableBody = ({
           loadReworkHistory={loadReworkHistory}
           getStatusBadgeClass={getStatusBadgeClass}
           onRemoveBuild={onRemoveBuild}
+          logFileMap={logFileMap}
         />
       ))}
     </tbody>

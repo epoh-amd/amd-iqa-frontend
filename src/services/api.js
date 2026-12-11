@@ -679,6 +679,16 @@ matchEthernetMac: async (ipAddress) => {
   }
 },
 
+checkLogFilesExist: async (bmcNames) => {
+  try {
+    const response = await axios.post(`${API_URL}/log-files-exist`, { bmcNames });
+    return response.data;
+  } catch (error) {
+    console.error('Error checking log files:', error);
+    return {};
+  }
+},
+
 matchBmcMac: async (bmcName) => {
   try {
     const response = await axios.post(`${API_URL}/match-bmc-mac`, { bmcName });

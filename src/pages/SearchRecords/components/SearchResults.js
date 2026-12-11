@@ -20,7 +20,7 @@ import FailuresModal from '../modals/FailuresModal';
 import useModalHandlers from '../hooks/useModalHandlers';
 import useTableUtils from '../hooks/useTableUtils';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || (process.env.REACT_APP_API_URL ? process.env.REACT_APP_API_URL.replace('/api', '') : 'http://localhost:5000');
+import api from '../../../services/api';
 
 const SearchResults = ({ results, loading }) => {
   const [logFileMap, setLogFileMap] = useState({});
@@ -29,14 +29,7 @@ const SearchResults = ({ results, loading }) => {
     if (!results || results.length === 0) return;
     const bmcNames = results.map(r => r.bmc_name).filter(Boolean);
     if (!bmcNames.length) return;
-    fetch(`${BACKEND_URL}/api/log-files-exist`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ bmcNames })
-    })
-      .then(r => r.ok ? r.json() : {})
-      .then(data => setLogFileMap(data))
-      .catch(() => {});
+    api.checkLogFilesExist(bmcNames).then(data => setLogFileMap(data));
   }, [results]);
 
   const [collapsedSections, setCollapsedSections] = useState({

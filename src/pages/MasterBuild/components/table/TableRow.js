@@ -6,6 +6,43 @@ import { faTrash, faCamera, faImage } from '@fortawesome/free-solid-svg-icons';
 import { useAuth } from '../../../../contexts/AuthContext.js';
 
 
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || (process.env.REACT_APP_API_URL ? process.env.REACT_APP_API_URL.replace('/api', '') : 'http://localhost:5000');
+
+const LogFileCell = ({ bmcName, logFileMap }) => {
+  if (!bmcName) return <span>-</span>;
+  const normalized = bmcName.toLowerCase();
+  if (!logFileMap[normalized]) return <span>-</span>;
+
+  const fileName = `${normalized}-os-system-checks.log`;
+
+  const handleDownload = async (e) => {
+    e.stopPropagation();
+    try {
+      const res = await fetch(`${BACKEND_URL}/uploads/${fileName}`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      alert('Failed to download file.');
+    }
+  };
+
+  return (
+    <span
+      onClick={handleDownload}
+      style={{ color: '#0066cc', textDecoration: 'underline', fontSize: '12px', cursor: 'pointer', wordBreak: 'break-all' }}
+    >
+      {fileName}
+    </span>
+  );
+};
+
 const TableRow = ({
   build,
   selectedRows,
@@ -22,7 +59,8 @@ const TableRow = ({
   loadFailureDetails,
   loadReworkHistory,
   getStatusBadgeClass,
-  onRemoveBuild
+  onRemoveBuild,
+  logFileMap = {}
 }) => {
 
   const { user } = useAuth();
@@ -281,6 +319,9 @@ const TableRow = ({
             ) : (
               'No'
             )}
+          </td>
+          <td className="read-only-cell col-standard column-group-separator">
+            <LogFileCell bmcName={build.bmc_name} logFileMap={logFileMap} />
           </td>
         </>
       )}
