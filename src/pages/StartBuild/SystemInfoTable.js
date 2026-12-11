@@ -12,8 +12,27 @@ import {
   faSpinner
 } from '@fortawesome/free-solid-svg-icons';
 
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || (process.env.REACT_APP_API_URL ? process.env.REACT_APP_API_URL.replace('/api', '') : 'http://localhost:5000');
 
-
+// Extracted logs sit in uploads/temp until the build is saved, then move to uploads
+const downloadExtractedLog = async (fileName) => {
+  try {
+    let res = await fetch(`${BACKEND_URL}/uploads/temp/${fileName}`);
+    if (!res.ok) res = await fetch(`${BACKEND_URL}/uploads/${fileName}`);
+    if (!res.ok) throw new Error('not found');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch {
+    alert('Failed to download file.');
+  }
+};
 
 const SystemInfoTable = ({
   builds,
@@ -1335,7 +1354,10 @@ useEffect(() => {
                         {build.systemInfo.extractLogStatus === 'extracting' ? 'Extracting...' : 'Extract'}
                       </button>
                       {build.systemInfo.extractLogFile && (
-                        <div style={{ marginTop: '6px', fontSize: '12px', color: '#27ae60' }}>
+                        <div
+                          onClick={() => downloadExtractedLog(build.systemInfo.extractLogFile)}
+                          style={{ marginTop: '6px', fontSize: '12px', color: '#0066cc', textDecoration: 'underline', cursor: 'pointer', wordBreak: 'break-all' }}
+                        >
                           ✓ {build.systemInfo.extractLogFile}
                         </div>
                       )}
