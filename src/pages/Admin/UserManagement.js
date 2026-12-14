@@ -271,11 +271,11 @@ const UserManagement = () => {
           <p>Total Users</p>
         </div>
         <div className="stat-card">
-          <h3>{users.filter(u => ['cat1', 'cat2', 'cat3', 'cat4'].includes(u.role) || ['viewer', 'user', 'manager', 'admin'].includes(u.role)).length}</h3>
+          <h3>{users.filter(u => ['cat1', 'cat2', 'cat3', 'cat4', 'waiver'].includes(u.role) || ['viewer', 'user', 'manager', 'admin'].includes(u.role)).length}</h3>
           <p>Assigned Users</p>
         </div>
         <div className="stat-card">
-          <h3>{users.filter(u => !['cat1', 'cat2', 'cat3', 'cat4', 'viewer', 'user', 'manager', 'admin'].includes(u.role)).length}</h3>
+          <h3>{users.filter(u => !['cat1', 'cat2', 'cat3', 'cat4', 'waiver', 'viewer', 'user', 'manager', 'admin'].includes(u.role)).length}</h3>
           <p>Unassigned Users</p>
         </div>
       </div>
@@ -710,6 +710,14 @@ const UserManagement = () => {
                   <p style={{ fontSize: '0.9rem', color: '#6c757d', marginBottom: '10px' }}>Customer portal access only</p>
                   <ul style={{ margin: '0', paddingLeft: '20px', fontSize: '0.9rem' }}>
                     <li>Customer Portal - Access customer-specific features</li>
+                  </ul>
+                </div>
+
+                <div className="permission-card" style={{ padding: '15px', backgroundColor: '#f8f9fa', borderRadius: '6px', border: '1px solid #dee2e6' }}>
+                  <h3 style={{ color: '#6c757d', marginBottom: '10px', fontSize: '1.1rem' }}>Waiver</h3>
+                  <p style={{ fontSize: '0.9rem', color: '#6c757d', marginBottom: '10px' }}>Waiver form access only</p>
+                  <ul style={{ margin: '0', paddingLeft: '20px', fontSize: '0.9rem' }}>
+                    <li>Waiver Form - Submit waiver requests</li>
                   </ul>
                 </div>
               </div>

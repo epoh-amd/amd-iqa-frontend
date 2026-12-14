@@ -28,7 +28,8 @@ const Sidebar = ({ collapsed }) => {
     canViewBuilds, 
     canManageUsers,
     canAccessCustomerPortal,
-    user 
+    canAccessWaiverForm,
+    user
   } = useAuth();
   
   // Main menu items based on permissions
@@ -99,7 +100,7 @@ const Sidebar = ({ collapsed }) => {
       path: '/waiver-form',
       label: 'Waiver Form',
       icon: FileText,
-      show: canAccessCustomerPortal() || canStartBuild() || canContinueBuild() || canViewBuilds()
+      show: canAccessCustomerPortal() || canStartBuild() || canContinueBuild() || canViewBuilds() || canAccessWaiverForm()
     },
     {
       path: '/waiver-management',

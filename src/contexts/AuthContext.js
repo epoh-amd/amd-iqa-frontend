@@ -83,7 +83,7 @@ export const AuthProvider = ({ children }) => {
       // Clear invalid token
       localStorage.removeItem('auth_token');
       localStorage.removeItem('user_data');
-      setError('Authentication failed');
+      setError('Authentication failed. If this is your first time accessing, please click the button below for access.');
     } finally {
       setLoading(false);
     }
@@ -181,6 +181,8 @@ export const AuthProvider = ({ children }) => {
         return ['dashboard', 'search', 'clf', 'start_build', 'continue_build', 'allocation', 'user_management'];
       case 'customer':
         return ['customer_portal'];
+      case 'waiver':
+        return ['waiver_form'];
       default:
         return []; // Unassigned users get no permissions
     }
@@ -195,6 +197,7 @@ export const AuthProvider = ({ children }) => {
   const canViewBuilds = () => hasPermission('allocation');
   const canManageUsers = () => hasPermission('user_management');
   const canAccessCustomerPortal = () => hasPermission('customer_portal');
+  const canAccessWaiverForm = () => hasPermission('waiver_form');
 
   const contextValue = {
     user,
@@ -214,6 +217,7 @@ export const AuthProvider = ({ children }) => {
     canViewBuilds,
     canManageUsers,
     canAccessCustomerPortal,
+    canAccessWaiverForm,
     isAuthenticated: !!user,
     // Internal methods (don't expose to components)
     _handleLogin: handleLogin,

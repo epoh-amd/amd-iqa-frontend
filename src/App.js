@@ -1,10 +1,10 @@
 import React, { Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/layout/Layout';
 import ErrorBoundary from './components/ErrorBoundary';
 import ProtectedRoute from './components/ProtectedRoute';
 import { ToastProvider, ToastContainer } from './components/Toast';
-import { AuthProvider } from './contexts/AuthContext';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
 
 // Lazy load route components for better performance
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
@@ -42,6 +42,19 @@ const LoadingSpinner = () => (
   </div>
 );
 
+// Waiver-only users have no dashboard access, so land them on the Waiver Form
+const HomeRoute = () => {
+  const { canAccessDashboard, canAccessWaiverForm } = useAuth();
+  if (!canAccessDashboard() && canAccessWaiverForm()) {
+    return <Navigate to="/waiver-form" replace />;
+  }
+  return (
+    <ProtectedRoute requiredPermissions={['dashboard']}>
+      <Dashboard />
+    </ProtectedRoute>
+  );
+};
+
 function App() {
   return (
     <AuthProvider>
@@ -59,11 +72,7 @@ function App() {
                   <ProtectedRoute>
                     <Layout>
                       <Routes>
-                        <Route path="/" element={
-                          <ProtectedRoute requiredPermissions={['dashboard']}>
-                            <Dashboard />
-                          </ProtectedRoute>
-                        } />
+                        <Route path="/" element={<HomeRoute />} />
 
                         <Route path="/profile" element={<Profile />} />
 
@@ -119,7 +128,7 @@ function App() {
                         <Route
                           path="/waiver-form"
                           element={
-                            <ProtectedRoute requiredPermissions={['customer_portal', 'start_build', 'continue_build', 'allocation']}>
+                            <ProtectedRoute requiredPermissions={['customer_portal', 'start_build', 'continue_build', 'allocation', 'waiver_form']}>
                               <WaiverForm />
                             </ProtectedRoute>
                           }
@@ -135,7 +144,7 @@ function App() {
                         />
 
                         <Route path="/waiver-view" element={
-                          <ProtectedRoute requiredPermissions={['customer_portal', 'start_build', 'continue_build', 'allocation']}>
+                          <ProtectedRoute requiredPermissions={['customer_portal', 'start_build', 'continue_build', 'allocation', 'waiver_form']}>
                             <WaiverView />
                           </ProtectedRoute>
                         } />
